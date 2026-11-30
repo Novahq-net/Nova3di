@@ -139,11 +139,7 @@ namespace nova3di::texture {
 			if(base_name.empty() || image.width <= 0 || image.height <= 0)
 				return "";
 
-			// Bleed once for non-Opaque Bgra primaries; both primary 32bpp write
-			// and any companion 24bpp writes consume the bled buffer (matches
-			// the old dds::to_tga + filesystem-readback flow). Opaque-primary
-			// Bgra textures use the unbled DXT-decoded RGB directly, also
-			// matching the old strip_alpha=true branch.
+			// Extend edge colors for the alpha-bearing primary texture.
 			std::vector<u8> shared_bgra;
 			const u8* primary_pixels = image.pixels.data();
 
@@ -177,9 +173,12 @@ namespace nova3di::texture {
 			if(!raw) {
 				for(const auto& comp : image.companions) {
 					std::string comp_name = base_name + comp.suffix;
+					// Opaque materials can use RGB from texels with zero source alpha.
+					const u8* comp_pixels = comp.spec.mode == AlphaMode::Opaque
+						? image.pixels.data() : primary_pixels;
 					write_image(
 						out_dir, comp_name, image.format, image.width, image.height,
-						primary_pixels, image.palette, comp.spec, {}, "", false);
+						comp_pixels, image.palette, comp.spec, {}, "", false);
 				}
 			}
 
